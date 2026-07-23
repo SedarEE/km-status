@@ -4,9 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <title>Km-status · EQA</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Km-status">
+<meta name="theme-color" content="#12161B">
 <style>
   :root{
-    --bg:#12161B;            /* instrument graphite */
+    --bg:#12161B;
     --panel:#1A2027;
     --panel2:#20272F;
     --line:#2C343D;
@@ -26,12 +30,10 @@
   .mono{font-family:"SF Mono",ui-monospace,"JetBrains Mono",Menlo,Consolas,monospace;font-variant-numeric:tabular-nums;}
   .wrap{width:100%;max-width:440px;}
 
-  /* header */
   .eyebrow{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--dim);font-weight:600;}
   h1{font-size:20px;font-weight:650;margin-top:6px;letter-spacing:-.01em;}
   .sub{font-size:12.5px;color:var(--muted);margin-top:6px;line-height:1.5;}
 
-  /* input */
   .inputcard{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:16px 16px 18px;margin-top:20px;}
   .inputcard label{display:block;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);font-weight:600;margin-bottom:10px;}
   .inrow{display:flex;align-items:baseline;gap:10px;}
@@ -42,7 +44,6 @@
   .inputcard::after{content:"";display:block;height:2px;margin-top:8px;border-radius:2px;
     background:linear-gradient(90deg,var(--cool),transparent);opacity:.5;}
 
-  /* primary status */
   .status{margin-top:22px;text-align:center;}
   .bignum{font-size:52px;font-weight:650;letter-spacing:-.02em;line-height:1;}
   .bigunit{font-size:22px;font-weight:600;color:var(--muted);}
@@ -50,7 +51,6 @@
   .pill{display:inline-block;margin-top:12px;font-size:11px;letter-spacing:.06em;font-weight:700;
     padding:5px 11px;border-radius:999px;text-transform:uppercase;}
 
-  /* gauge */
   .gauge{margin-top:24px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:17px 16px 15px;}
   .gcap{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);letter-spacing:.04em;margin-bottom:11px;}
   .track{position:relative;height:16px;border-radius:9px;background:var(--panel2);overflow:visible;border:1px solid var(--line);}
@@ -58,11 +58,12 @@
   .marker{position:absolute;top:-5px;bottom:-5px;width:2px;background:var(--ink);border-radius:2px;transition:left .5s;}
   .marker.pace{background:var(--cool);}
   .marker.trig{background:var(--amber);}
-  .mlabels{position:relative;height:26px;margin-top:8px;font-size:10px;color:var(--dim);}
-  .ml{position:absolute;transform:translateX(-50%);text-align:center;white-space:nowrap;letter-spacing:.02em;line-height:1.25;}
-  .ml b{display:block;color:var(--muted);font-weight:700;font-size:10px;}
+  .mlabels{position:relative;height:16px;margin-top:9px;font-size:10px;color:var(--muted);}
+  .ml{position:absolute;top:0;white-space:nowrap;letter-spacing:.02em;line-height:1;font-weight:600;}
+  .ml .dot{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:4px;vertical-align:middle;position:relative;top:-1px;}
+  .ml.pace .dot{background:var(--cool);}
+  .ml.trig .dot{background:var(--amber);}
 
-  /* stat grid */
   .grid{margin-top:20px;display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:16px;overflow:hidden;}
   .cell{background:var(--panel);padding:14px 14px 13px;}
   .cell .k{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:600;line-height:1.35;}
@@ -71,7 +72,6 @@
   .cell.full{grid-column:1 / -1;}
   .v.ok{color:var(--green)} .v.warn{color:var(--amber)} .v.bad{color:var(--red)}
 
-  /* log */
   .logsec{margin-top:22px;}
   .loghead{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;}
   .loghead .eyebrow{color:var(--muted);}
@@ -118,8 +118,8 @@
       <div class="marker trig" id="mTrig" style="left:0%;display:none"></div>
     </div>
     <div class="mlabels">
-      <div class="ml" id="lPace" style="display:none"><b>Pace</b>i dag</div>
-      <div class="ml" id="lTrig" style="display:none"><b>Depositum</b>grænse</div>
+      <div class="ml pace" id="lPace" style="display:none"><span class="dot"></span>Pace</div>
+      <div class="ml trig" id="lTrig" style="display:none"><span class="dot"></span>Depositum</div>
     </div>
   </div>
 
@@ -138,6 +138,7 @@
       <span class="eyebrow">Log</span>
       <button class="save" id="saveBtn" disabled>Gem aflæsning</button>
     </div>
+    <div id="storeWarn" style="display:none;font-size:11px;color:var(--amber);margin-bottom:10px;line-height:1.45"></div>
     <div id="logList"></div>
   </div>
 
@@ -190,10 +191,6 @@
     return {days:days,drive:drive,allow:allow,status:status,left:left,trigger:trigger,toTrig:toTrig,rest:rest,proj:proj};
   }
 
-  function color(){ // returns class + accent based on where drive sits
-    // set on render using computed values via closure below
-  }
-
   function render(){
     var raw=odo.value.replace(/[^0-9]/g,'');
     var val=parseInt(raw,10);
@@ -201,7 +198,6 @@
     if(!(val>=0)){ reset(); return; }
     var c=compute(val);
 
-    // status number + tone
     var tone,accent,label;
     if(c.drive<=c.allow){tone='ok';accent='var(--green)';label='under din pace';}
     else if(c.drive<c.trigger){tone='warn';accent='var(--amber)';label='over pace (men under depositum-grænsen)';}
@@ -215,15 +211,12 @@
     els.pill.style.background=(tone==='ok'?'rgba(55,200,146,.15)':tone==='warn'?'rgba(231,178,60,.15)':'rgba(232,91,80,.15)');
     els.pill.style.color=accent;
 
-    // gauge (space = 0..TOTAL driven km)
     var fillPct=c.drive/TOTAL*100;
     els.fill.style.width=pct(fillPct);
     els.fill.style.background=accent;
-    setMarker(els.mPace,els.lPace,c.allow/TOTAL*100);
-    setMarker(els.mTrig,els.lTrig,c.trigger/TOTAL*100);
+    place(els.mPace,els.lPace,c.allow/TOTAL*100,'left');
+    place(els.mTrig,els.lTrig,c.trigger/TOTAL*100,'right');
 
-    // stats
-    els.cDrive.textContent=fmt(c.drive)+' ';
     els.cDrive.innerHTML=fmt(c.drive)+'<small>km</small>';
     els.cDays.innerHTML=fmt(c.days)+'<small>dage</small>';
     els.cAllow.innerHTML=fmt(c.allow)+'<small>km</small>';
@@ -235,10 +228,18 @@
     els.cProj.className='v mono '+(c.proj<=TOTAL?'ok':'bad');
   }
 
-  function setMarker(m,l,percent){
-    if(percent<0||percent>100.5){m.style.display='none';l.style.display='none';return;}
-    m.style.display='block';l.style.display='block';
-    m.style.left=pct(percent);l.style.left=pct(percent);
+  function place(marker,label,percent,side){
+    if(percent<0||percent>100.5){marker.style.display='none';label.style.display='none';return;}
+    marker.style.display='block';label.style.display='block';
+    marker.style.left=pct(percent);
+    label.style.left='auto';label.style.right='auto';
+    if(side==='left'){
+      if(percent<=14){label.style.left=pct(percent);}
+      else{label.style.right=(100-percent)+'%';}
+    }else{
+      if(percent>=86){label.style.right=(100-percent)+'%';}
+      else{label.style.left=pct(percent);}
+    }
   }
 
   function reset(){
@@ -249,31 +250,30 @@
     ['cDrive','cDays','cAllow','cLeft','cTrig','cRest','cProj'].forEach(function(id){els[id].textContent='–';els[id].className='v mono';});
   }
 
-  /* ---------- persistence (window.storage if present) ---------- */
+  /* ---------- persistence (localStorage) ---------- */
   var LOG_KEY='km-log', logCache=[];
-  async function loadLog(){
-    if(window.storage&&window.storage.get){
-      try{var r=await window.storage.get(LOG_KEY);if(r&&r.value)logCache=JSON.parse(r.value);}catch(e){logCache=[];}
+  var storageOK=(function(){try{localStorage.setItem('__t','1');localStorage.removeItem('__t');return true;}catch(e){return false;}})();
+  function loadLog(){
+    if(!storageOK){
+      var w=document.getElementById('storeWarn');
+      if(w){w.style.display='block';w.textContent='⚠︎ Denne browser/tilstand gemmer ikke loggen — aflæsninger forsvinder ved genindlæsning. Åbn siden normalt i Safari (ikke privat browsing).';}
     }
+    try{var raw=localStorage.getItem(LOG_KEY);if(raw)logCache=JSON.parse(raw);}catch(e){logCache=[];}
     logCache.sort(function(a,b){return b.t-a.t;});
     if(logCache.length&&!odo.value){odo.value=logCache[0].odo;render();}
     renderLog();
   }
-  async function saveLog(){
-    if(window.storage&&window.storage.set){
-      try{await window.storage.set(LOG_KEY,JSON.stringify(logCache),false);}catch(e){}
-    }
+  function saveLog(){
+    try{localStorage.setItem(LOG_KEY,JSON.stringify(logCache));}catch(e){}
   }
   function renderLog(){
     if(!logCache.length){els.logList.innerHTML='<div class="empty">Ingen aflæsninger endnu.<br>Gem dagens km, så bygger du en historik.</div>';return;}
     els.logList.innerHTML='';
     logCache.forEach(function(item,i){
-      var c=compute(item.odo);
-      // recompute buffer *as of the saved date* would need stored date; use saved buffer if present
-      var buf=(typeof item.buf==='number')?item.buf:c.status;
+      var buf=(typeof item.buf==='number')?item.buf:compute(item.odo).status;
       var d=new Date(item.t);
       var ds=d.toLocaleDateString('da-DK',{day:'2-digit',month:'short',year:'2-digit'});
-      var cls=buf>=0?'ok':'bad', col=buf>=0?'var(--green)':'var(--red)';
+      var col=buf>=0?'var(--green)':'var(--red)';
       var row=document.createElement('div');row.className='logitem';
       row.innerHTML='<div><div class="lo mono">'+fmt(item.odo)+' km</div><div class="ld">'+ds+'</div></div>'+
         '<div style="display:flex;align-items:center;gap:8px">'+
@@ -291,7 +291,6 @@
     if(!(val>=BASELINE))return;
     var c=compute(val);
     var today=midnight(Date.now());
-    // replace same-day entry if exists
     logCache=logCache.filter(function(x){return midnight(x.t)!==today;});
     logCache.unshift({t:today,odo:val,buf:Math.round(c.status)});
     logCache.sort(function(a,b){return b.t-a.t;});
